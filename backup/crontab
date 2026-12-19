@@ -1,0 +1,5 @@
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Scheduled PostgreSQL backup executed as non-root backupuser
+__BACKUP_CRON_SCHEDULE__ backupuser . /etc/pg-backup.env && /app/backup.sh >> /var/log/backup/cron.log 2>&1

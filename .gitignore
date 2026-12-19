@@ -1,0 +1,19 @@
+# Environment secrets (never commit real credentials)
+.env
+.env.local
+.env.*.local
+
+# Runtime logs (keep .gitkeep)
+logs/*
+!logs/.gitkeep
+
+# Local backup artifacts if exported for inspection
+*.dump
+*.backup
+*.sql.gz
+backups/
+
+# OS and editor metadata
+.DS_Store
+Thumbs.db
+*.swp

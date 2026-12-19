@@ -1,0 +1,70 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      # Named volume for persistent PostgreSQL data (survives container deletion)
+      - postgres_data:/var/lib/postgresql/data
+      # Read-only initialization script executed only when postgres_data is empty
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    networks:
+      - db_backup_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  backup:
+    build:
+      context: .
+      dockerfile: backup/Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      PGHOST: postgres
+      PGPORT: 5432
+      BACKUP_RETENTION_COUNT: ${BACKUP_RETENTION_COUNT:-7}
+      BACKUP_CRON_SCHEDULE: ${BACKUP_CRON_SCHEDULE:-*/5 * * * *}
+      TZ: ${TZ:-UTC}
+    volumes:
+      # Separate named volume for backups (independent of postgres container/volume)
+      - backup_data:/backups
+      # Bind mount logs directory for easy inspection from host
+      - ./logs:/var/log/backup
+      # Read-only backup configuration
+      - ./config/backup.conf:/app/config/backup.conf:ro
+    networks:
+      - db_backup_net
+    healthcheck:
+      test: ["CMD-SHELL", "[ -s /var/run/crond.pid ] && kill -0 \"$$(cat /var/run/crond.pid)\" 2>/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  postgres_data:
+  backup_data:
+
+networks:
+  db_backup_net:
+    driver: bridge
